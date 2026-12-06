@@ -57,6 +57,18 @@ Twibot-20 Dataset collected and provided by Shangbin Feng and team - shangbin@cs
  - [TwiBot-20: A Comprehensive Twitter Bot Detection Benchmark](https://arxiv.org/pdf/2106.13088)
  - [Additional Information about Twibot Dataset](https://botometer.osome.iu.edu/bot-repository/datasets.html)
 
- ## Ai Disclosure
+ ## AI Disclosure
+PCA-KNN-REPORT.md is the full write-up of each version tried and the results. Here are the files AI helped created:
+
+- Tweet_patterns.py which read each account’s tweets (english ones) and then turned them into 14 habits such as hashtags, retweets, etc.
+- Tweet_pca.py then scaled those 14 numbers by running a PCA and used cross-validation to pick a singular component as the tweet PCA score
+- Tweet_pca_knn.py is a separate model which runs the PCA on 14 numbers (8 components) and then scores each account using its 35 nearest neighbours. 
+- Evaluate_tweet_scores.py. The PCA + KNN model tests how well tweets alone can catch bots without the profile or checkmark, and it reached about 0.70 AUC in cross-validation, compared with 0.63 for the single tweet score
+
+Tests that claude helped me with to make sure code is good: 
+- Test_tweet_style.py checks that the tweet measurements are counted correctly
+- test_tweet_pca.py checks that the PCA score is built correctly and never uses test labels
+- Test_tweet_pca_knn.py checks that the KNN model saves, reloads and flags accounts correctly
+- Test_evaluate_tweet_scores.py checks that the comparison math is right
 
 
