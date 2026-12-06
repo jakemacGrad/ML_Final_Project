@@ -115,7 +115,7 @@ footer{margin-top:32px;font-size:13px;color:var(--muted)}
 
 <section id="knn">
   <h2>PCA + KNN on tweets</h2>
-  <p class="lead">14 tweet descriptors → PCA (8 components) → 35 nearest neighbours. Validation = fold 1 of 5. No notebook scores this model on the test set.</p>
+  <p class="lead">14 tweet descriptors → PCA (8 components) → 35 nearest neighbors. Validation = fold 1 of 5. No notebook scores this model on the test set.</p>
   <div class="bar">
     <label class="ctl">Model<select id="k-m"></select></label>
     <div class="ctl">Threshold<div class="seg" id="k-t"><button data-v="half">0.50</button><button data-v="strict">Strict</button><button data-v="screening">Screening</button></div></div>
@@ -139,8 +139,8 @@ footer{margin-top:32px;font-size:13px;color:var(--muted)}
     <div class="card"><h3>Choosing k</h3><p>5-fold CV accuracy. The model uses k = 3</p><div class="plot" id="m-cv"></div></div>
     <div class="card"><h3>Who is in each cluster</h3><p>Training accounts. Label shown under each bar</p><div class="plot" id="m-mix"></div></div>
     <div class="card"><h3>K-means clusters</h3><p id="m-sc-p"></p><div class="plot" id="m-sc"></div></div>
-    <div class="card"><h3>Actual account type</h3><p>Same accounts, coloured by real label</p><div class="plot" id="m-lab"></div></div>
-    <div class="card wide"><h3>Cluster profiles</h3><p>Cluster centre, in standard deviations from the average account</p><div class="plot t" id="m-prof"></div></div>
+    <div class="card"><h3>Actual account type</h3><p>Same sampled accounts, colored by real label</p><div class="plot" id="m-lab"></div></div>
+    <div class="card wide"><h3>Cluster profiles</h3><p>Cluster center, in standard deviations from the average account</p><div class="plot t" id="m-prof"></div></div>
     <div class="card"><h3>Test set</h3><p id="m-test-p"></p><div id="m-test-cm"></div><p class="note" id="m-test-note"></p></div>
     <div class="card"><h3>Test accounts in each cluster</h3><p>Cluster labels come from the training accounts</p><div class="plot" id="m-test-mix"></div></div>
   </div>
@@ -154,7 +154,8 @@ const BOT = {"meta":{"accounts":8278,"bots":4646,"test":1183},"logit":{"cv":{"ri
 const $ = id => document.getElementById(id);
 const C = {bot:'#c4532d', human:'#3d5a6c', ink:'#1f1e1c', muted:'#6f6b63', line:'#e4dfd5'};
 const CL = ['#3d5a6c','#c4532d','#8a9a5b','#b08d57','#7a6c8f','#5f8f8b','#a35f6e','#4d4a45','#9c8f7a','#6f8fb0'];
-const CFG = {responsive:true, displaylogo:false, modeBarButtonsToRemove:['lasso2d','select2d','autoScale2d','toggleSpikelines']};
+const CFG = {responsive:true, displayModeBar:false};
+const DIV = [[0,'#7b3294'],[0.25,'#c2a5cf'],[0.5,'#f7f7f7'],[0.75,'#a6dba0'],[1,'#008837']];
 const BASE = {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)', font:{family:'IBM Plex Sans, system-ui, sans-serif', size:12, color:C.ink},
   margin:{l:50,r:16,t:8,b:42}, legend:{orientation:'h', y:1.12, x:0}, hoverlabel:{bgcolor:'#fffdf9', bordercolor:C.line}};
 const AX = {gridcolor:C.line, zerolinecolor:C.line, linecolor:C.line};
@@ -215,11 +216,11 @@ R.summary = () => {
   ];
   const sorted = [...rows].sort((a,b)=>a[2]-b[2]);
   plot('s-acc', [
-    {type:'bar', orientation:'h', name:'Validation / CV', y:sorted.map(r=>r[0]), x:sorted.map(r=>r[2]), text:sorted.map(r=>pct(r[2],1)), textposition:'outside', cliponaxis:false, marker:{color:C.human}, hovertemplate:'%{y}: %{x:.1%}<extra>validation / CV</extra>'},
+    {type:'bar', orientation:'h', name:'Validation / CV', y:sorted.map(r=>r[0]), x:sorted.map(r=>r[2]), text:sorted.map(r=>pct(r[2],1)), textposition:'outside', cliponaxis:false, marker:{color:C.ink}, hovertemplate:'%{y}: %{x:.1%}<extra>validation / CV</extra>'},
     {type:'bar', orientation:'h', name:'Test', y:sorted.map(r=>r[0]), x:sorted.map(r=>r[5]), text:sorted.map(r=>r[5]==null?'':pct(r[5],1)), textposition:'outside', cliponaxis:false, marker:{color:'#b08d57'}, hovertemplate:'%{y}: %{x:.1%}<extra>test</extra>'}],
     {barmode:'group', margin:{l:190,r:44,t:8,b:36}, xaxis:{range:[0.4,1], tickformat:'.0%'},
-     shapes:[{type:'line', x0:KM.always_bot, x1:KM.always_bot, y0:-0.5, y1:rows.length-0.5, line:{color:C.bot, dash:'dash'}}]});
-  rocPlot('s-roc', [{name:`Logistic (AUC ${f3(lm.auc)})`, color:C.human, r:roc(L0.y, lm.p)}, {name:`+ tweet score (AUC ${f3(lw.auc)})`, color:C.ink, r:roc(L0.tweet.y, lw.p)}, {name:`PCA + KNN (AUC ${f3(km.auc)})`, color:C.bot, r:roc(K.y, km.p)}]);
+     shapes:[{type:'line', x0:KM.always_bot, x1:KM.always_bot, y0:-0.5, y1:rows.length-0.5, line:{color:C.muted, dash:'dash'}}]});
+  rocPlot('s-roc', [{name:`Logistic (AUC ${f3(lm.auc)})`, color:C.ink, r:roc(L0.y, lm.p)}, {name:`+ tweet score (AUC ${f3(lw.auc)})`, color:'#b08d57', r:roc(L0.tweet.y, lw.p)}, {name:`PCA + KNN (AUC ${f3(km.auc)})`, color:'#7a6c8f', r:roc(K.y, km.p)}]);
   $('s-table').innerHTML = `<table><tr><th>Model</th><th>Branch</th><th>Accuracy</th><th>ROC AUC</th><th>Scored on</th><th>Test accuracy</th><th>Test ROC AUC</th></tr>` +
     rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${pct(r[2],1)}</td><td>${r[3]?f3(r[3]):'—'}</td><td>${r[4]}</td><td>${r[5]==null?'not scored':pct(r[5],1)}</td><td>${r[6]?f3(r[6]):'—'}</td></tr>`).join('') + '</table>' +
     `<p class="note">Test = ${n(M.test)} test accounts, scored only where a branch notebook does. Logistic uses the threshold chosen on validation.</p>`;
@@ -238,7 +239,7 @@ R.data = () => {
   const grp = b => V[f].filter((_,i)=>E.bot[i]===b);
   plot('d-box', [{type:'box', y:grp(0), name:'Humans', marker:{color:C.human}, boxpoints:false}, {type:'box', y:grp(1), name:'Bots', marker:{color:C.bot}, boxpoints:false}], {showlegend:false, yaxis:{title:axt(f)}});
   const ver = [0,1].map(v => { const ids = E.bot.map((_,i)=>i).filter(i=>V.verified[i]===v); return ids.filter(i=>E.bot[i]).length/ids.length; });
-  plot('d-ver', [{type:'bar', x:['Not verified','Verified'], y:ver, text:ver.map(v=>pct(v,1)), textposition:'outside', cliponaxis:false, marker:{color:[C.bot,C.human]}}], {yaxis:{range:[0,1], tickformat:'.0%'}, showlegend:false});
+  plot('d-ver', [{type:'bar', x:['Not verified','Verified'], y:ver, text:ver.map(v=>pct(v,1)), textposition:'outside', cliponaxis:false, marker:{color:C.ink}}], {yaxis:{range:[0,1], tickformat:'.0%'}, showlegend:false});
   const pts = b => SAMPLE.filter(i=>E.bot[i]===b);
   plot('d-sc', [0,1].map(b => ({type:'scattergl', mode:'markers', name:b?'Bots':'Humans', x:pts(b).map(i=>V[x][i]), y:pts(b).map(i=>V[y][i]), marker:{color:b?C.bot:C.human, size:5, opacity:.5}})),
     {xaxis:{title:E.names[x]+axt(x,1)}, yaxis:{title:E.names[y]+axt(y,1)}});
@@ -267,15 +268,15 @@ R.logit = () => {
     $('l-test-note').textContent = `Accuracy ${pct(st.acc,1)} · ROC AUC ${f3(m.test.auc)} · log loss ${f3(m.test.logloss)}`; }
   else { $('l-test-p').textContent = 'Not scored'; $('l-test-cm').innerHTML = '';
     $('l-test-note').textContent = 'No notebook scores this model on the test set, so it has validation results only.'; }
-  rocPlot('l-roc', [{name:`Validation (AUC ${f3(m.auc)})`, color:C.human, r:roc(L.y, m.p)}, ...(m.test ? [{name:`Test (AUC ${f3(m.test.auc)})`, color:'#b08d57', r:roc(L.y_test, m.test.p)}] : [])], s);
+  rocPlot('l-roc', [{name:`Validation (AUC ${f3(m.auc)})`, color:C.ink, r:roc(L.y, m.p)}, ...(m.test ? [{name:`Test (AUC ${f3(m.test.auc)})`, color:'#b08d57', r:roc(L.y_test, m.test.p)}] : [])], s);
   const order = m.coef.map((v,i)=>i).sort((a,b)=>m.coef[a]-m.coef[b]);
   plot('l-coef', [{type:'bar', orientation:'h', y:order.map(i=>L.features[i]), x:order.map(i=>m.coef[i]), marker:{color:order.map(i=>m.coef[i]>0?C.bot:C.human)}, hovertemplate:'%{y}: %{x:.3f}<extra></extra>'}],
     {margin:{l:140,r:16,t:8,b:40}, xaxis:{title:'Log-odds of bot'}, showlegend:false});
   const cost = costCurve(m.p, L.y), bi = bestIdx(cost);
   plot('l-cost', [{x:T, y:cost, mode:'lines', line:{color:C.ink}, hovertemplate:'t=%{x}: cost %{y}<extra></extra>'},
-    {x:[T[bi]], y:[cost[bi]], mode:'markers+text', text:[`lowest: ${T[bi]}`], textposition:'top center', marker:{color:C.bot, size:10}}],
+    {x:[T[bi]], y:[cost[bi]], mode:'markers+text', text:[`lowest: ${T[bi]}`], textposition:'top center', marker:{color:C.ink, size:10}}],
     {xaxis:{title:'Threshold'}, yaxis:{title:'Cost'}, showlegend:false, shapes:[{type:'line', x0:t, x1:t, y0:0, y1:1, yref:'paper', line:{color:C.muted, dash:'dot'}}]});
-  plot('l-cv', ['ridge','lasso'].map(p => ({x:L.grid, y:L.cv[p], mode:'lines', name:p==='ridge'?'Ridge':'Lasso', line:{color:p==='ridge'?C.human:C.bot}})),
+  plot('l-cv', ['ridge','lasso'].map(p => ({x:L.grid, y:L.cv[p], mode:'lines', name:p==='ridge'?'Ridge':'Lasso', line:{color:p==='ridge'?C.ink:'#b08d57'}})),
     {xaxis:{type:'log', title:'C (smaller = stronger penalty)'}, yaxis:{title:'Log loss'}});
   const pp = pen==='none' ? 'lasso' : pen;
   plot('l-path', L.paths[pp].map((col,j) => ({x:L.grid, y:col, mode:'lines', name:L.features[j], line:{width:1.3}, hovertemplate:L.features[j]+': %{y:.2f}<extra></extra>'})),
@@ -295,15 +296,15 @@ R.knn = () => {
   $('k-t').querySelector('[data-v=screening]').textContent = `Screening (${m.screening.toFixed(2)})`; seg('k-t', kT);
   const s = counts(K.y, m.p, t, m.avail);
   stats('k-stats', [[pct(s.prec,1),'precision'],[pct(s.rec,1),'bots caught'],[pct(s.fpr,1),'humans flagged'],[pct(s.acc,1),'accuracy'],[f3(m.auc),'ROC AUC']]);
-  cm('k-cm', s); rocPlot('k-roc', [{name:'', color:C.bot, r:roc(K.y, m.p)}], s);
+  cm('k-cm', s); rocPlot('k-roc', [{name:'', color:C.ink, r:roc(K.y, m.p)}], s);
   plot('k-scree', [{type:'bar', x:K.explained.map((_,i)=>i+1), y:K.explained, marker:{color:K.explained.map((_,i)=>i<8?C.ink:C.line)}, hovertemplate:'PC%{x}: %{y:.1%}<extra></extra>'}],
     {xaxis:{title:'Component', dtick:1}, yaxis:{tickformat:'.0%'}, showlegend:false});
   plot('k-load', [{type:'heatmap', z:K.features.map((_,j)=>K.loadings.map(r=>r[j])), x:['PC1','PC2','PC3'], y:K.features, zmid:0,
-    colorscale:[[0,C.human],[0.5,'#fffdf9'],[1,C.bot]], hovertemplate:'%{y} · %{x}: %{z:.2f}<extra></extra>'}], {margin:{l:130,r:10,t:8,b:30}});
+    colorscale:DIV, hovertemplate:'%{y} · %{x}: %{z:.2f}<extra></extra>'}], {margin:{l:130,r:10,t:8,b:30}});
   const S = K.scatter; plot('k-sc', [0,1].map(b => ({type:'scattergl', mode:'markers', name:b?'Bots':'Humans',
     x:S.x.filter((_,i)=>S.bot[i]===b), y:S.y.filter((_,i)=>S.bot[i]===b), marker:{color:b?C.bot:C.human, size:5, opacity:.5}})), {xaxis:{title:'PC1'}, yaxis:{title:'PC2'}});
   const names = {'PCA + KNN (14 descriptors)':'14 descriptors', 'PCA + KNN (six suggested cues)':'6 cues', 'Course PCA score':'PCA score only'};
-  plot('k-folds', Object.entries(names).map(([k,l],i) => ({type:'bar', name:l, x:[1,2,3,4,5].map(f=>'Fold '+f), y:K.folds[k], marker:{color:[C.bot,C.human,C.muted][i]}})),
+  plot('k-folds', Object.entries(names).map(([k,l],i) => ({type:'bar', name:l, x:[1,2,3,4,5].map(f=>'Fold '+f), y:K.folds[k], marker:{color:[C.ink,'#b08d57',C.muted][i]}})),
     {barmode:'group', yaxis:{range:[0.4,0.8], title:'ROC AUC'}});
 };
 $('k-m').onchange = R.knn;
@@ -312,26 +313,26 @@ $('k-t').querySelectorAll('button').forEach(b => b.onclick = () => { kT = b.data
 // ---------- k-means (k = 3) ----------
 R.kmeans = () => {
   const b = KM.k3, te = KM.test;
-  stats('m-stats', [[pct(KM.cv_acc[1],1),'CV accuracy'],[pct(b.acc,1),'training accuracy'],[pct(te.acc,1),'test accuracy'],[pct(b.tp/(b.tp+b.fn),0),'bots caught (training)'],[pct(b.tn/(b.tn+b.fp),0),'humans cleared (training)']]);
+  stats('m-stats', [[pct(KM.cv_acc[1],1),'CV accuracy'],[pct(te.acc,1),'test accuracy'],[pct(te.tp/(te.tp+te.fn),0),'bots caught (test)'],[pct(te.tn/(te.tn+te.fp),0),'humans cleared (test)']]);
   plot('m-cv', [{x:KM.ks, y:KM.cv_acc, mode:'lines+markers', line:{color:C.ink}, marker:{size:KM.ks.map(x=>x===3?12:6), color:C.ink}, name:'K-means', hovertemplate:'k = %{x}: %{y:.1%}<extra></extra>'}],
     {xaxis:{title:'k', dtick:1}, yaxis:{tickformat:'.0%', range:[0.5,0.85]},
-     shapes:[{type:'line', x0:2, x1:10, y0:KM.verified_rule, y1:KM.verified_rule, line:{color:C.human, dash:'dash'}}, {type:'line', x0:2, x1:10, y0:KM.always_bot, y1:KM.always_bot, line:{color:C.bot, dash:'dash'}}],
-     annotations:[{x:10, y:KM.verified_rule, text:'verified rule', showarrow:false, xanchor:'right', yanchor:'bottom', font:{color:C.human}}, {x:10, y:KM.always_bot, text:'always bot', showarrow:false, xanchor:'right', yanchor:'bottom', font:{color:C.bot}}], showlegend:false});
+     shapes:[{type:'line', x0:2, x1:10, y0:KM.verified_rule, y1:KM.verified_rule, line:{color:C.muted, dash:'dash'}}, {type:'line', x0:2, x1:10, y0:KM.always_bot, y1:KM.always_bot, line:{color:C.muted, dash:'dot'}}],
+     annotations:[{x:10, y:KM.verified_rule, text:'verified rule', showarrow:false, xanchor:'right', yanchor:'bottom', font:{color:C.muted}}, {x:10, y:KM.always_bot, text:'always bot', showarrow:false, xanchor:'right', yanchor:'bottom', font:{color:C.muted}}], showlegend:false});
   const mix = (id, bots, humans) => plot(id, [{type:'bar', x:bots.map((_,i)=>`${i+1}<br><span style="font-size:11px">${b.names[i]}</span>`), y:humans, name:'Humans', marker:{color:C.human}},
     {type:'bar', x:bots.map((_,i)=>`${i+1}<br><span style="font-size:11px">${b.names[i]}</span>`), y:bots, name:'Bots', marker:{color:C.bot}}], {barmode:'stack', yaxis:{title:'Accounts'}});
   mix('m-mix', b.bots, b.humans);
   const S = KM.scatter, ids = g => S.x.map((_,i)=>i).filter(i=>g(i));
-  $('m-sc-p').textContent = `Training accounts on two principal components (${pct(KM.pca_var)} of the variance). X = cluster centre`;
+  $('m-sc-p').textContent = `Random sample of ${n(S.x.length)} of ${n(b.bots.reduce((a,v)=>a+v,0)+b.humans.reduce((a,v)=>a+v,0))} training accounts on two principal components (${pct(KM.pca_var)} of the variance). X = cluster center`;
   plot('m-sc', [...b.bots.map((_,c) => { const k = ids(i=>b.labels[i]===c);
       return {type:'scattergl', mode:'markers', name:`Cluster ${c+1} (${b.names[c]})`, x:k.map(i=>S.x[i]), y:k.map(i=>S.y[i]), marker:{color:CL[c], size:5, opacity:.5}}; }),
-    {x:b.centers.map(c=>c[0]), y:b.centers.map(c=>c[1]), mode:'markers', name:'Centres', marker:{symbol:'x', size:13, color:C.ink}}],
+    {type:'scattergl', x:b.centers.map(c=>c[0]), y:b.centers.map(c=>c[1]), mode:'markers', name:'Centers', marker:{symbol:'x', size:16, color:C.ink, line:{color:'#ffffff', width:2}}}],
     {xaxis:{title:'PC1'}, yaxis:{title:'PC2'}});
   // Humans first, bots on top (as in the notebook's plot).
   plot('m-lab', [[0,'Humans',C.human],[1,'Bots',C.bot]].map(([g,name,color]) => { const k = ids(i=>S.bot[i]===g);
       return {type:'scattergl', mode:'markers', name, x:k.map(i=>S.x[i]), y:k.map(i=>S.y[i]), marker:{color, size:5, opacity:.5}}; }),
     {xaxis:{title:'PC1'}, yaxis:{title:'PC2'}});
   plot('m-prof', [{type:'heatmap', z:b.profile, x:KM.features, y:b.bots.map((_,c)=>`${c+1} · ${b.names[c]}`), zmid:0, zmin:-2.5, zmax:2.5,
-    colorscale:[[0,C.human],[0.5,'#fffdf9'],[1,C.bot]], hovertemplate:'Cluster %{y} · %{x}: %{z:.2f} SD<extra></extra>'}], {margin:{l:80,r:10,t:8,b:120}, xaxis:{tickangle:-40}});
+    colorscale:DIV, hovertemplate:'Cluster %{y} · %{x}: %{z:.2f} SD<extra></extra>'}], {margin:{l:80,r:10,t:8,b:120}, xaxis:{tickangle:-40}});
   $('m-test-p').textContent = `${n(te.n)} test accounts. Scaler and clusters from training, not refit`;
   cm('m-test-cm', te);
   $('m-test-note').textContent = `Accuracy ${pct(te.acc,1)}. On the same accounts: verified rule ${pct(te.verified_rule,1)}, always guessing bot ${pct(te.always_bot,1)}.`;
