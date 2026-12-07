@@ -1,0 +1,15 @@
+# Streamlit theme for streamlit_app.py: the same colors and fonts as the static dashboard pages.
+[theme]
+base = "light"
+primaryColor = "#1f1e1c"
+backgroundColor = "#f6f4ef"
+secondaryBackgroundColor = "#efebe3"
+textColor = "#1f1e1c"
+borderColor = "#e4dfd5"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+headingFont = "Source Serif 4:https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap"
+headingFontWeights = 600
+headingFontSizes = ["1.75rem", "1.3rem", "1.1rem"]
+
+[browser]
+gatherUsageStats = false
