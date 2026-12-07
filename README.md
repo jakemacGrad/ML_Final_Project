@@ -3,7 +3,6 @@ Machine Learning I final project DS 6030
 # ML Final Project -  Predicting If a Twitter Account is a Human or Bot
 
 
-
 ## Authors
 
 - [@Sree Srinivasan](https://github.com/sree-srinivasan)
@@ -13,11 +12,15 @@ Machine Learning I final project DS 6030
 - [@Jake MacMillan](https://github.com/jakemacgrad)
 
 
-# Problem Selection & Project Summary 📃
+# Problem Selection & Project Summary
 Can we tell if a twitter account is a bot or human?
 
-***Data:*** Request access and download dataset from: https://botometer.osome.iu.edu/bot-repository/datasets.html
-Download "train.json" and "test.json" from Twibot-20 dataset. Use _conversion.json_ to clean the raw data. 
+***How to receive datasets:*** Request access and download dataset from https://drive.google.com/drive/folders/1hP4F4gUxRh5YPLaA2YqVTCJWFyfyRju8?usp=drive_link
+Unfortunately we cannot public publish the data in this repo even though it says to in the rubric. Once you have access to the data, download train.json and test.json. Clean the datasets using conversion.ipynb. conversion.ipynb will output train_users_cleaned.csv, test_users_cleaned.csv, train_tweets.csv, and test_tweets.csv. burner_user.csv is also included in the google drive folder but is not needed to create the models. Once you have all the cleaned datasets, you will be able to run all of our code.
+
+
+Originally we found and downloaded the Twibot-20 dataset from https://botometer.osome.iu.edu/bot-repository/datasets.html
+
 
 ***Variables after Data Cleaning***
 - created_at
