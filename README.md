@@ -16,7 +16,7 @@ Machine Learning I final project DS 6030
 Can we tell if a twitter account is a bot or human? Bots are all over the internet and with powerful LLMs popping up everyday, bots accounts are becoming indistinguishable from human accounts. Using the Twibot-20 dataset, we created a k-means, logistic regression, and PCA-KNN model to see if we could accurately predict if a twitter account is a bot or human.
 
 ***How to receive datasets:*** Request access and download dataset from https://drive.google.com/drive/folders/1hP4F4gUxRh5YPLaA2YqVTCJWFyfyRju8?usp=drive_link
-Unfortunately we cannot public publish the data in this repo even though it says to in the rubric. Once you have access to the data, download train.json and test.json. Clean the datasets using conversion.ipynb. conversion.ipynb will output train_users_cleaned.csv, test_users_cleaned.csv, train_tweets.csv, and test_tweets.csv. burner_user.csv is also included in the google drive folder but is not needed to create the models. Once you have all the cleaned datasets, you will be able to run all of our code.
+Unfortunately we cannot publicly publish the data in this repo even though it says to in the rubric. Once you have access to the data, download train.json and test.json. Clean the datasets using conversion.ipynb. conversion.ipynb will output train_users_cleaned.csv, test_users_cleaned.csv, train_tweets.csv, and test_tweets.csv. burner_user.csv is also included in the google drive folder but is not needed to create the models. Once you have all the cleaned datasets, you will be able to run all of our code.
 
 
 Originally we found and downloaded the Twibot-20 dataset from https://botometer.osome.iu.edu/bot-repository/datasets.html
