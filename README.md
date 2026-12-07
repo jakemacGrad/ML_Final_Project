@@ -23,35 +23,33 @@ Originally we found and downloaded the Twibot-20 dataset from https://botometer.
 
 
 ***Variables after Data Cleaning***
-- created_at
-- user.id	user.name
-- user.screen_name
-- user.location
-- user.description
-- user.url	
-- user.followers_count
-- user.friends_count
-- user.listed_count	
-- user.created_at
-- user.favourites_count	
-- user.geo_enabled 
-- user.verified	
-- user.statuses_count
-- user.is_translation_enabled
-- user.profile_background_color	
-- user.profile_background_image_url	
-- user.profile_background_tile	
-- user.profile_image_url
-- user.profile_banner_url
-- user.profile_link_color	
-- user.profile_sidebar_border_color	
-- user.profile_sidebar_fill_color
-- user.profile_text_color
-- user.profile_use_background_image	
-- user.has_extended_profile
-- user.default_profile
-- user.translator_type	
-- user.is_human
+- 'ID'
+- 'account_type'
+- 'name'
+- 'screen_name'
+- 'location'
+- 'description'
+- 'url'
+- 'followers_count'
+- 'friends_count'
+- 'listed_count'
+- 'created_at'
+- 'favourites_count'
+- 'geo_enabled'
+- 'verified'
+- 'statuses_count'
+- 'is_translation_enabled'
+- 'profile_background_tile'
+- 'profile_use_background_image'
+- 'has_extended_profile'
+- 'default_profile'
+- 'default_profile_image'
+- 'domain'
+- 'domain_politics'
+- 'domain_business'
+- 'domain_entertainment'
+- 'domain_sports'
+- 'n_tweets'
 
 
 
