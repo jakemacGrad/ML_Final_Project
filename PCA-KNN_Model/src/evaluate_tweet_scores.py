@@ -1,4 +1,15 @@
-"""Audit paired development folds and training-selected decision thresholds."""
+"""Audit paired development folds and training-selected decision thresholds.
+
+Compares three tweet scores on the same five folds: the first-version model
+(v1_knn), the course PCA score (course_pca) and the extended PCA score
+(style_pca). In each fold, cutoffs are chosen on training accounts and applied
+to validation accounts. A paired bootstrap gives 95% intervals for the
+differences between models.
+
+Run from the PCA-KNN_Model folder after both tweet_pca.py runs (see README.md):
+  python src/evaluate_tweet_scores.py --archive <twibot-zip> --v1-dir WORKING/twibot20-knn --pca-dir WORKING/twibot20-course-pca-rerun --style-dir WORKING/twibot20-style-pca-rerun --output WORKING/twibot20-paired-audit-rerun
+"""
+# AI-assisted: written with Claude Code (Anthropic). See "AI Disclosure" in the main README.
 
 import argparse
 import csv
@@ -14,14 +25,17 @@ from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
 from tweet_patterns import ACTIVITY_PROXY_NAMES, EXTENDED_NAMES, STYLE_NAMES, extract
 from tweet_pca import GROUPS, development, profiles, read_reference, write_csv
 
+# The three scores compared, the four cutoff rules, and the pairs compared.
 MODELS = ("v1_knn", "course_pca", "style_pca")
 POLICIES = ("max_f1", "train_fpr_cap_10pct", "train_fpr_cap_20pct", "train_recall_floor_80pct")
 COMPARISONS = (("course_pca", "v1_knn"), ("style_pca", "course_pca"))
+# Bootstrap repetitions and the random seed for the intervals.
 BOOTSTRAP_SAMPLES = 1000
 SEED = 6021
 
 
 def keyed_scores(path, column):
+    """Read a cv_features.csv into {(fold, role, ID): score}, rejecting duplicates and bad scores."""
     values = {}
     with path.open(newline="", encoding="utf-8") as stream:
         for row in csv.DictReader(stream):
@@ -34,6 +48,11 @@ def keyed_scores(path, column):
 
 
 def threshold_choices(labels, scores):
+    """Choose four cutoffs from training scores, one per policy in POLICIES.
+
+    They are: best F1, at most 10% of humans flagged, at most 20% of humans
+    flagged, and best precision while catching at least 80% of bots.
+    """
     positives = int(labels.sum())
     negatives = len(labels) - positives
     if not positives or not negatives:
@@ -56,6 +75,7 @@ def threshold_choices(labels, scores):
 
 
 def confusion(labels, decisions):
+    """Return [true negatives, false positives, false negatives, true positives], with bot as positive."""
     positive = decisions.astype(bool)
     return np.array([
         ((~labels) & (~positive)).sum(),
@@ -66,9 +86,11 @@ def confusion(labels, decisions):
 
 
 def decision_metrics(counts):
+    """Turn confusion counts into precision, recall, F1, false-positive rate, balanced accuracy and MCC."""
     tn, fp, fn, tp = map(int, counts)
 
     def share(numerator, denominator):
+        """Divide, returning 0 when the denominator is 0."""
         return numerator / denominator if denominator else 0.0
 
     recall = share(tp, tp + fn)
@@ -88,6 +110,7 @@ def decision_metrics(counts):
 
 
 def rank_metrics(labels, scores):
+    """Return average precision and ROC AUC, or None if only one class is present."""
     if len(np.unique(labels)) < 2:
         return None
     return {
@@ -97,6 +120,11 @@ def rank_metrics(labels, scores):
 
 
 def assemble_folds(scores, truth):
+    """Check that all three models share the same folds, then yield one tuple per fold.
+
+    Each tuple holds the validation IDs and labels, each model's scores, its
+    decisions under each cutoff rule, and the cutoffs.
+    """
     known_keys = set(scores[MODELS[0]])
     if any(set(scores[model]) != known_keys for model in MODELS[1:]):
         raise ValueError("All models must use identical fold, role, and account keys.")
@@ -119,6 +147,7 @@ def assemble_folds(scores, truth):
         train_labels = np.array([truth[account] for account in train], dtype=bool)
         labels = np.array([truth[account] for account in validation], dtype=bool)
         ranked, predictions, thresholds = {}, {}, {}
+        # Cutoffs come from the fold's training scores only.
         for model in MODELS:
             train_scores = np.array([scores[model][fold, "train", account] for account in train])
             ranked[model] = np.array([scores[model][fold, "validation", account] for account in validation])
@@ -130,10 +159,17 @@ def assemble_folds(scores, truth):
 
 
 def interval(samples):
+    """Return the 2.5th and 97.5th percentiles (a 95% interval)."""
     return list(map(float, np.percentile(samples, [2.5, 97.5])))
 
 
 def paired_intervals(folds):
+    """Paired bootstrap of the differences between models.
+
+    Each repetition resamples validation accounts within each fold and records the
+    difference between paired models. Returns 95% intervals for ranking and
+    decision metrics.
+    """
     rng = np.random.default_rng(SEED)
     ranking, decisions = defaultdict(list), defaultdict(list)
     strata = [
@@ -146,6 +182,7 @@ def paired_intervals(folds):
         auc = defaultdict(list)
         counts = np.zeros((len(MODELS), len(POLICIES), 4), dtype=int)
         for (_, _, labels, ranked, predicted, _), groups in zip(folds, strata, strict=True):
+            # Resample bots and humans separately so each sample keeps the fold's class balance.
             selected = np.concatenate([rng.choice(group, size=len(group), replace=True) for group in groups])
             truth = labels[selected]
             for model_index, model in enumerate(MODELS):
@@ -178,6 +215,7 @@ def paired_intervals(folds):
 
 
 def paired_swaps(folds):
+    """Count accounts whose decision changes between two models (bots and humans gained or lost)."""
     result = {}
     for candidate, baseline in COMPARISONS:
         changes = defaultdict(lambda: np.zeros(4, dtype=int))
@@ -198,6 +236,11 @@ def paired_swaps(folds):
 
 
 def coverage_slices(folds, shared_measured):
+    """Ranking metrics split by text coverage.
+
+    "both_measured" means V1 and PCA both scored the account from its own tweets;
+    "either_fallback" means at least one used its fallback score.
+    """
     slices = {}
     for name, include in (
         ("both_measured", lambda account: account in shared_measured),
@@ -218,6 +261,7 @@ def coverage_slices(folds, shared_measured):
 
 
 def macro_ranking(by_model):
+    """Average each model's per-fold ranking metrics."""
     return {
         model: {metric: float(np.mean([fold[metric] for fold in metrics])) for metric in ("ap", "roc_auc")}
         for model, metrics in by_model.items()
@@ -225,6 +269,10 @@ def macro_ranking(by_model):
 
 
 def cue_ablation(ids, patterns, labels, reference):
+    """Rerun the PCA development with only the typography cues added, then only the sequence cues.
+
+    This shows which group of extra cues makes the difference.
+    """
     folds = list(read_reference(reference, ids))
     result = {}
     for name, extras in (("typography_only_added", STYLE_NAMES), ("sequence_only_added", ACTIVITY_PROXY_NAMES)):
@@ -242,6 +290,8 @@ def cue_ablation(ids, patterns, labels, reference):
 
 
 def audit(archive, v1_dir, pca_dir, style_dir, output):
+    """Run the full comparison and write summary.json and fold_decisions.csv to a new output folder."""
+    # Per-account fold scores from each model's earlier run.
     scores = {
         "v1_knn": keyed_scores(v1_dir / "cv_features.csv", "tweet_knn_score"),
         "course_pca": keyed_scores(pca_dir / "cv_features.csv", "tweet_pca_score"),
@@ -253,6 +303,7 @@ def audit(archive, v1_dir, pca_dir, style_dir, output):
         patterns = extract(source, ids, extended=True)
         coverage = np.isfinite(patterns).all(axis=1)
     pca_measured = {account for account, measured in zip(ids, coverage, strict=True) if measured}
+    # Accounts V1 scored from their own tweets rather than a fallback.
     with (v1_dir / "tweet_coverage.csv").open(newline="", encoding="utf-8") as stream:
         v1_measured = {row["ID"] for row in csv.DictReader(stream)
                        if row["split"] == "train" and row["score_available"] == "1"}
@@ -271,6 +322,7 @@ def audit(archive, v1_dir, pca_dir, style_dir, output):
 
     outcome = np.array(list(truth.values()))
     labels_by_id = np.array([truth[account] for account in ids], dtype=bool)
+    # How often bots and humans use emoji and em dashes.
     cue_prevalence = {}
     for cue in ("emoji_post_rate", "em_dash_post_rate"):
         cue_values = patterns[:, EXTENDED_NAMES.index(cue)]
@@ -303,6 +355,7 @@ def audit(archive, v1_dir, pca_dir, style_dir, output):
     }
     fields = list(fold_decisions[0])
     output.parent.mkdir(parents=True, exist_ok=True)
+    # Write into a temporary folder first, then rename it, so a failed run leaves no partial output.
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         stage = Path(temp) / "audit"
         stage.mkdir()
@@ -312,6 +365,7 @@ def audit(archive, v1_dir, pca_dir, style_dir, output):
 
 
 def main():
+    """Command-line entry point. See the module docstring for an example run."""
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("archive", "v1-dir", "pca-dir", "style-dir", "output"):
         parser.add_argument(f"--{option}", type=Path, required=True)

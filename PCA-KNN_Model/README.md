@@ -28,17 +28,51 @@ The nested comparison measures the selection procedure on the five V1 validation
 - Use [final train features](WORKING/twibot20-course-pca/train_features.csv) to fit the frozen recipe and [test features](WORKING/twibot20-course-pca/test_features.csv) for the group's final holdout comparison. Fit any classifier thresholds on development data. Use only `tweet_pca_score` as the added predictor.
 - The archived timeline count `n_tweets` is derived from the collected tweets. Use the original profile field `statuses_count` if the profile baseline needs lifetime post count. [Run provenance and loadings](WORKING/twibot20-course-pca/run_manifest.json)
 
-## Reproduce locally
+## How to run
 
-Run from this project folder using Python 3.14. The course model reads the supplied archive and the V1 fold definitions.
+Run every command from this `PCA-KNN_Model` folder with Python 3.14. Each script also explains itself at the top of its file, and `python src/<script>.py --help` lists its options.
+
+### 1. Get the inputs
+
+None of these are in the repo. The data stays off GitHub.
+
+| Input | Where to get it | Used by |
+| --- | --- | --- |
+| TwiBot-20 data ZIP (`Twibot-20 Data-…zip`) | The group's shared data folder | All four scripts |
+| This repo as a ZIP (`ML_Final_Project-main.zip`) | GitHub: **Code → Download ZIP** | `tweet_pca_knn.py` (reads the label mapping in `conversion.ipynb`) |
+| First-version (V1) tweet model folds: `cv_features.csv` and `tweet_coverage.csv` | The group's shared data folder, next to the TwiBot-20 ZIP | `tweet_pca.py` and `evaluate_tweet_scores.py` |
+
+Put the two V1 files in `WORKING/twibot20-knn/`. They list TwiBot-20 account IDs, so they are shared with the data instead of committed here. `WORKING/` is in `.gitignore`.
+
+### 2. Set up and test
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m unittest discover -s tests -p test_tweet_pca.py
-.venv/bin/python src/tweet_pca.py \
-  --archive '<path-to-twibot-zip>' \
-  --output WORKING/twibot20-course-pca-rerun --held-out
+.venv/bin/python -m unittest discover -s tests
 ```
 
-Omit `--held-out` to generate development and training exports alone.
+### 3. Run the scripts in this order
+
+Each run writes to a new folder under `WORKING/` and stops if that folder already exists. The result links above point to files these commands create.
+
+```sh
+# Course tweet PCA score (compared with V1 on its folds)
+.venv/bin/python src/tweet_pca.py --archive '<path-to-twibot-zip>' \
+  --output WORKING/twibot20-course-pca-rerun --held-out
+
+# Same, with the 12 extra typography and posting-sequence descriptors
+.venv/bin/python src/tweet_pca.py --archive '<path-to-twibot-zip>' \
+  --output WORKING/twibot20-style-pca-rerun --extended
+
+# Paired comparison of V1, course PCA and extended PCA (needs the two runs above)
+.venv/bin/python src/evaluate_tweet_scores.py --archive '<path-to-twibot-zip>' \
+  --v1-dir WORKING/twibot20-knn --pca-dir WORKING/twibot20-course-pca-rerun \
+  --style-dir WORKING/twibot20-style-pca-rerun --output WORKING/twibot20-paired-audit-rerun
+
+# Supervised PCA + KNN model (needs only the two ZIPs)
+.venv/bin/python src/tweet_pca_knn.py --ml-archive '<path-to-ml-project-zip>' \
+  --archive '<path-to-twibot-zip>' --output WORKING/twibot20-supervised-pca-knn-rerun --held-out
+```
+
+`--held-out` also scores the official test accounts without reading their labels. Leave it out to create the development and training outputs only. See the [full report](PCA-KNN-REPORT.md) for what each output means.

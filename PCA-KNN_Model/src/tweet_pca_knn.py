@@ -1,4 +1,14 @@
-"""Train and evaluate a supervised account classifier from the two project ZIPs."""
+"""Train and evaluate a supervised account classifier from the two project ZIPs.
+
+PCA + KNN on tweets: the 14 tweet descriptors are standardized and reduced to 8
+PCA components. Each account's bot score is the distance-weighted vote of its 35
+nearest training accounts. Two cutoffs are set on held-back training accounts:
+strict (at most 1% of humans flagged) and screening (at most 10%).
+
+Run from the PCA-KNN_Model folder (see README.md for the full steps):
+  python src/tweet_pca_knn.py --ml-archive <ML_Final_Project-main.zip> --archive <twibot-zip> --output WORKING/twibot20-supervised-pca-knn-rerun --held-out
+"""
+# AI-assisted: written with Claude Code (Anthropic). See "AI Disclosure" in the main README.
 
 import argparse
 import ast
@@ -24,23 +34,31 @@ from evaluate_tweet_scores import confusion, decision_metrics
 from tweet_patterns import MIN_TWEETS, NAMES, SCAN_LIMIT, TWEET_LIMIT, extract, summarize, timelines
 from tweet_pca import checksum, component_scores, fit_patterns, profiles, select_candidate, write_csv
 
+# The group notebook inside the project ZIP that defines 0 = human, 1 = bot.
 CONVERSION = "ML_Final_Project-main/conversion.ipynb"
 LABELS = {0: "human", 1: "bot"}
+# Six descriptors from the bot-identification notes, used for a smaller comparison model.
 FOCUSED = (
     "retweet_rate", "link_rate", "hashtag_rate", "template_reuse",
     "exact_template_rate", "word_diversity",
 )
+# Model settings, plus fixed seeds so every run makes the same splits.
 COMPONENTS = 8
 NEIGHBORS = 35
 FOLD_SEED = 6030
 CALIBRATION_SEED = 6021
+# Share of training accounts held back to set the cutoffs.
 CALIBRATION_SHARE = 0.25
+# Human false-positive budgets: strict = 1%, screening = 10%.
+# BUDGETS lists every budget reported in the development results.
 STRICT = 0.01
 SCREENING = 0.10
 BUDGETS = (0, 0.005, STRICT, 0.02, SCREENING, 0.20)
+# Model names used in the output tables.
 MODEL = "PCA + KNN (14 descriptors)"
 SEED_MODEL = "PCA + KNN (simulated 70% seed)"
 UPDATE_MODEL = "PCA + KNN (with labeled updates)"
+# How the 14 descriptors group into kinds of bot cues (saved in run_manifest.json).
 IDENTIFICATION_RULES = {
     "amplification": ("retweet_rate", "link_rate", "hashtag_rate"),
     "repeated_wording": ("template_reuse", "exact_template_rate", "word_diversity"),
@@ -49,6 +67,10 @@ IDENTIFICATION_RULES = {
 
 
 def project_sources(path):
+    """Check the project ZIP's label mapping and return it as provenance.
+
+    Confirms that conversion.ipynb still maps 0 = human and 1 = bot.
+    """
     with ZipFile(path) as archive:
         notebook = json.loads(archive.read(CONVERSION))
     for cell in notebook["cells"]:
@@ -69,6 +91,10 @@ def project_sources(path):
 
 @dataclass
 class FittedKNN:
+    """A fitted scaler + PCA + KNN model.
+
+    It is stored as plain arrays so it can be saved to .npz and reloaded without pickle.
+    """
     fields: tuple
     center: np.ndarray
     scale: np.ndarray
@@ -82,10 +108,16 @@ class FittedKNN:
 
     @staticmethod
     def transform(values, center, scale, pca_center, basis):
+        """Standardize the descriptors and project them onto the PCA components."""
         return ((values - center) / scale - pca_center) @ basis.T
 
     @classmethod
     def fit(cls, values, labels, fields, components):
+        """Fit the scaler, PCA and 35-nearest-neighbor classifier.
+
+        Only accounts with every descriptor measured are used. `prior` (the training
+        bot share) becomes the score for accounts without enough English tweets.
+        """
         available = np.isfinite(values).all(axis=1)
         usable = values[available][:, [NAMES.index(field) for field in fields]]
         outcomes = labels[available]
@@ -99,6 +131,7 @@ class FittedKNN:
                    float(outcomes.mean()), reference, outcomes, float(pca.explained_variance_ratio_.sum()))
 
     def score(self, values):
+        """Return (bot score, available). Accounts without enough text get the prior and available = False."""
         available = np.isfinite(values).all(axis=1)
         scores = np.full(len(values), self.prior)
         if available.any():
@@ -108,6 +141,7 @@ class FittedKNN:
         return scores, available
 
     def save(self, path, strict, screening):
+        """Save the model and both cutoffs to a compressed .npz file."""
         np.savez_compressed(
             path, fields=self.fields, center=self.center, scale=self.scale,
             pca_center=self.pca_center, basis=self.basis, reference=self.reference,
@@ -117,6 +151,7 @@ class FittedKNN:
 
     @classmethod
     def load(cls, path):
+        """Rebuild a saved model and return (model, strict cutoff, screening cutoff)."""
         with np.load(path, allow_pickle=False) as saved:
             reference, labels = saved["reference"], saved["labels"]
             classifier = KNeighborsClassifier(
@@ -129,6 +164,10 @@ class FittedKNN:
 
 
 def choose_threshold(labels, scores, budget, available):
+    """Pick the cutoff that catches the most bots while flagging at most `budget` of humans.
+
+    Accounts without a score count as not flagged but stay in the totals.
+    """
     positives = int(labels.sum())
     negatives = len(labels) - positives
     if not positives or not negatives:
@@ -143,19 +182,27 @@ def choose_threshold(labels, scores, budget, available):
 
 
 def threshold_flags(scores, available, threshold):
+    """Flag accounts that have a score at or above the cutoff."""
     return available & (scores >= threshold)
 
 
 def calibration_split(indices, labels, seed):
+    """Split training indexes into 75% for fitting and 25% for cutoffs, stratified by label."""
     return train_test_split(indices, test_size=CALIBRATION_SHARE, stratify=labels[indices], random_state=seed)
 
 
 def read_label_batches(paths, reserved):
+    """Read optional extra labeled CSVs (--labeled-batch) and compute their descriptors.
+
+    Each batch needs ID, tweet_idx, text and account_type columns. Its accounts must
+    not overlap the TwiBot-20 accounts or another batch.
+    """
     matrices, labels, provenance = [], [], []
     for path in paths:
         labels_by_id = {}
 
         def checked_rows(reader):
+            """Yield rows after checking the ID format and that each account has one label."""
             for row in reader:
                 account = (row["ID"] or "").strip()
                 label = row["account_type"]
@@ -189,6 +236,7 @@ def read_label_batches(paths, reserved):
 
 
 def fit_with_batches(values, labels, update):
+    """Fit the 14-descriptor PCA + KNN model, adding any labeled batches to the training data."""
     if update is not None:
         added_values, added_labels = update
         values = np.vstack((values, added_values))
@@ -197,14 +245,24 @@ def fit_with_batches(values, labels, update):
 
 
 def development(values, labels, update=None):
+    """Five-fold cross-validation on the training accounts.
+
+    In each fold, these models are fit on the fold's fit accounts, get cutoffs from
+    its calibration accounts, and are scored on its validation accounts: the course
+    PCA score, a 6-cue PCA + KNN, the full PCA + KNN, a model trained on 70% of the
+    fit accounts, and the model with labeled updates (if any). Returns per-fold rows
+    and averaged summaries.
+    """
     folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=FOLD_SEED)
     rankings, totals = defaultdict(list), defaultdict(lambda: np.zeros(4, dtype=int))
     complete = np.ones(len(values), dtype=bool)
     rows = []
     for fold, (training, validation) in enumerate(folds.split(values, labels), 1):
+        # Hold back 25% of this fold's training accounts to set the cutoffs.
         fit, calibration = calibration_split(training, labels, CALIBRATION_SEED + fold)
         candidate = select_candidate(values[fit], labels[fit])
         base = fit_patterns(values[fit], candidate[0])
+        # Baseline: the single course PCA score from tweet_pca.py.
         predictions = {
             "Course PCA score": (
                 (component_scores(values[calibration], candidate, base), complete[calibration]),
@@ -218,6 +276,7 @@ def development(values, labels, update=None):
             trained = FittedKNN.fit(values[fit], labels[fit], fields, components)
             predictions[name] = trained.score(values[calibration]), trained.score(values[validation])
 
+        # Simulate a smaller starting label set: train on 70% of the fit accounts.
         seed, _ = train_test_split(fit, test_size=0.30, stratify=labels[fit], random_state=CALIBRATION_SEED + fold)
         starter = FittedKNN.fit(values[seed], labels[seed], NAMES, COMPONENTS)
         predictions[SEED_MODEL] = starter.score(values[calibration]), starter.score(values[validation])
@@ -225,6 +284,7 @@ def development(values, labels, update=None):
             updated = fit_with_batches(values[fit], labels[fit], update)
             predictions[UPDATE_MODEL] = updated.score(values[calibration]), updated.score(values[validation])
 
+        # Ranking metrics on validation, plus decisions at each false-positive budget.
         for name, ((cal_scores, cal_available), (scores, available)) in predictions.items():
             truth = labels[validation]
             ap = float(average_precision_score(truth, scores))
@@ -248,6 +308,12 @@ def development(values, labels, update=None):
 
 
 def test_predictions(archive, training_ids, model, strict, screening, path):
+    """Score the official test accounts and write test_predictions.csv.
+
+    Test labels are not read. Each account gets a review band: high_priority
+    (strict cutoff), review (screening cutoff), below_screening_threshold, or
+    insufficient_text.
+    """
     ids = sorted(profiles(archive, "test"))
     if set(training_ids).intersection(ids):
         raise ValueError("Training and test account IDs overlap.")
@@ -263,6 +329,11 @@ def test_predictions(archive, training_ids, model, strict, screening, path):
 
 
 def build(ml_archive, data_archive, output, held_out, label_batches=()):
+    """Run development, fit the release model, set both cutoffs, and write the release folder.
+
+    Writes pca_knn_model.npz, development_metrics.csv, run_manifest.json and, with
+    --held-out, test_predictions.csv.
+    """
     if output.exists():
         raise FileExistsError(f"Choose a new output directory: {output}")
     source = project_sources(ml_archive)
@@ -272,18 +343,21 @@ def build(ml_archive, data_archive, output, held_out, label_batches=()):
         ids = sorted(outcomes)
         labels = np.array([outcomes[account] == "bot" for account in ids])
         values = extract(archive, ids)
+        # Labeled batches may not reuse any training (or, with batches, test) account.
         reserved = set(ids)
         if label_batches:
             reserved.update(profiles(archive, "test"))
         updates, batches = read_label_batches(label_batches, reserved)
         folds, comparisons = development(values, labels, updates)
 
+        # Release model: fit on 75% of all training accounts, set cutoffs on the other 25%.
         fit, calibration = calibration_split(np.arange(len(ids)), labels, CALIBRATION_SEED)
         model = fit_with_batches(values[fit], labels[fit], updates)
         scores, available = model.score(values[calibration])
         strict = choose_threshold(labels[calibration], scores, STRICT, available)
         screening = choose_threshold(labels[calibration], scores, SCREENING, available)
 
+        # Write into a temporary folder first, then rename it, so a failed run leaves no partial output.
         with tempfile.TemporaryDirectory(dir=output.parent) as temp:
             stage = Path(temp) / "release"
             stage.mkdir()
@@ -328,6 +402,7 @@ def build(ml_archive, data_archive, output, held_out, label_batches=()):
                 "test_labels_used": False,
             }
             if held_out:
+                # Reload the saved file before scoring the test set, to prove the saved model works.
                 restored, strict, screening = FittedKNN.load(model_path)
                 metadata["test_predictions"] = test_predictions(
                     archive, ids, restored, strict, screening, stage / "test_predictions.csv"
@@ -337,6 +412,7 @@ def build(ml_archive, data_archive, output, held_out, label_batches=()):
 
 
 def main():
+    """Command-line entry point. See the module docstring for an example run."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ml-archive", required=True, type=Path, help="ML_Final_Project-main.zip")
     parser.add_argument("--archive", required=True, type=Path, help="TwiBot-20 data ZIP")
