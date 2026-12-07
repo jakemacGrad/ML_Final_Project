@@ -51,7 +51,8 @@ Originally we found and downloaded the Twibot-20 dataset from https://botometer.
 - 'domain_sports'
 - 'n_tweets'
 
-
+##Streamlit App Link:
+URL: https://mlfinalproject-kq2z2wyv6vcn9sajzwdcrw.streamlit.app/
 
 ## Acknowledgements
 Twibot-20 Dataset collected and provided by Shangbin Feng and team - shangbin@cs.washington.edu
